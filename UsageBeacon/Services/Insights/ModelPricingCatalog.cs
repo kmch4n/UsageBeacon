@@ -13,7 +13,18 @@ public sealed record ModelPricing(
     [property: JsonPropertyName("cachedInput")] decimal CachedInput,
     [property: JsonPropertyName("cacheWrite5m")] decimal CacheWrite5m,
     [property: JsonPropertyName("cacheWrite1h")] decimal CacheWrite1h,
-    [property: JsonPropertyName("output")] decimal Output);
+    [property: JsonPropertyName("output")] decimal Output)
+{
+    /// <summary>Rates that replace these for requests with a long prompt, if the model has any.</summary>
+    [JsonIgnore]
+    public LongPromptPricing? LongPrompt { get; init; }
+}
+
+/// <summary>
+/// Rates for every token of a request whose prompt (uncached input, cache reads,
+/// and cache writes together) is longer than <paramref name="AbovePromptTokens"/>.
+/// </summary>
+public sealed record LongPromptPricing(long AbovePromptTokens, ModelPricing Rates);
 
 /// <summary>
 /// Model price table used for cost estimation. Built from the embedded
@@ -98,7 +109,10 @@ public sealed class ModelPricingCatalog
             entry.CacheWrite1hTokens,
             entry.OutputTokens);
 
-    /// <summary>Estimated USD cost of aggregated raw token buckets.</summary>
+    /// <summary>
+    /// Estimated USD cost of the raw token buckets of a single request. Do not pass
+    /// sums over several requests: long-prompt rates depend on each request's size.
+    /// </summary>
     public decimal? TryGetCost(
         string model,
         DateTime timestampUtc,
@@ -110,6 +124,10 @@ public sealed class ModelPricingCatalog
     {
         var pricing = Resolve(model, timestampUtc);
         if (pricing is null) return null;
+        if (pricing.LongPrompt is { } longPrompt &&
+            inputTokens + cachedInputTokens + cacheWrite5mTokens + cacheWrite1hTokens >
+            longPrompt.AbovePromptTokens)
+            pricing = longPrompt.Rates;
         return (inputTokens * pricing.Input +
                 cachedInputTokens * pricing.CachedInput +
                 cacheWrite5mTokens * pricing.CacheWrite5m +
@@ -243,6 +261,11 @@ public sealed class ModelPricingCatalog
                 parsed.CacheWrite1h < 0 ||
                 parsed.Output < 0)
                 return false;
+            if (element.TryGetProperty("longPrompt", out var longPromptElement))
+            {
+                if (!TryParseLongPrompt(longPromptElement, out var longPrompt)) return false;
+                parsed = parsed with { LongPrompt = longPrompt };
+            }
             pricing = parsed;
             return true;
         }
@@ -250,6 +273,21 @@ public sealed class ModelPricingCatalog
         {
             return false;
         }
+    }
+
+    private static bool TryParseLongPrompt(JsonElement element, out LongPromptPricing longPrompt)
+    {
+        longPrompt = null!;
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty("abovePromptTokens", out var threshold) ||
+            threshold.ValueKind != JsonValueKind.Number ||
+            !threshold.TryGetInt64(out var abovePromptTokens) ||
+            abovePromptTokens <= 0 ||
+            element.TryGetProperty("longPrompt", out _) ||
+            !TryParsePricing(element, out var rates))
+            return false;
+        longPrompt = new LongPromptPricing(abovePromptTokens, rates);
+        return true;
     }
 
     private static bool TryParseEffectiveFrom(string? value, out DateTime effectiveFromUtc)

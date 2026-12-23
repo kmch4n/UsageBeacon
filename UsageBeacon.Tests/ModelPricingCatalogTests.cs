@@ -111,7 +111,7 @@ public sealed class ModelPricingCatalogTests
         var catalog = ModelPricingCatalog.ParseDocument(File.ReadAllText(path));
 
         Assert.NotNull(catalog);
-        Assert.Equal("2026-10-03", catalog!.AsOf);
+        Assert.Equal("2026-12-23", catalog!.AsOf);
         Assert.Equal(
             new ModelPricing(5m, 0.5m, 6.25m, 10m, 25m),
             catalog.Resolve("claude-opus-5"));
@@ -167,7 +167,13 @@ public sealed class ModelPricingCatalogTests
     {
         var catalog = EmbeddedCatalog();
 
-        Assert.Equal(new ModelPricing(4m, 0.4m, 0m, 0m, 20m), catalog.Resolve("gpt-5.6-sol"));
+        // The $4/$20 rate was a promotion between two periods of the $5/$30 list price.
+        var list = new ModelPricing(5m, 0.5m, 0m, 0m, 30m);
+        var promotion = new ModelPricing(4m, 0.4m, 0m, 0m, 20m);
+        Assert.Equal(list, catalog.Resolve("gpt-5.6-sol", Utc(2026, 8, 20)));
+        Assert.Equal(promotion, catalog.Resolve("gpt-5.6-sol", Utc(2026, 8, 21)));
+        Assert.Equal(promotion, catalog.Resolve("gpt-5.6-sol", Utc(2026, 11, 30)));
+        Assert.Equal(list, catalog.Resolve("gpt-5.6-sol", Utc(2026, 12, 1)));
         Assert.Equal(new ModelPricing(2m, 0.2m, 0m, 0m, 12m), catalog.Resolve("gpt-5.6-terra"));
         Assert.Equal(new ModelPricing(0.2m, 0.02m, 0m, 0m, 1.2m), catalog.Resolve("gpt-5.6-luna"));
     }
@@ -178,7 +184,7 @@ public sealed class ModelPricingCatalogTests
         var catalog = EmbeddedCatalog();
 
         Assert.Equal(new ModelPricing(4m, 0.2m, 5m, 8m, 20m), catalog.Resolve("claude-opus-5-5"));
-        Assert.Equal(new ModelPricing(2m, 0.2m, 2.5m, 4m, 10m), catalog.Resolve("claude-sonnet-5-5"));
+        Assert.Equal(new ModelPricing(2m, 0.1m, 2.5m, 4m, 10m), catalog.Resolve("claude-sonnet-5-5"));
         Assert.Equal(new ModelPricing(5m, 0.5m, 6.25m, 10m, 25m), catalog.Resolve("claude-opus-5"));
     }
 
@@ -202,24 +208,95 @@ public sealed class ModelPricingCatalogTests
                RepositoryRoot(), "UsageBeacon", "Resources", "model-pricing.json")))
            ?? throw new InvalidOperationException("The embedded pricing table did not parse.");
 
-    [Fact]
-    public void EmbeddedPricing_AppliesTheClaudeSonnet5ScheduledIncrease()
-    {
-        var path = Path.Combine(
-            RepositoryRoot(),
-            "UsageBeacon",
-            "Resources",
-            "model-pricing.json");
-        var catalog = ModelPricingCatalog.ParseDocument(File.ReadAllText(path));
+    private static DateTime Utc(int year, int month, int day)
+        => new(year, month, day, 0, 0, 0, DateTimeKind.Utc);
 
-        Assert.NotNull(catalog);
-        Assert.Equal(2m, catalog!.Resolve(
-            "claude-sonnet-5",
-            new DateTime(2026, 8, 31, 23, 59, 59, DateTimeKind.Utc))!.Input);
-        Assert.Equal(3m, catalog.Resolve(
-            "claude-sonnet-5",
-            new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc))!.Input);
+    [Fact]
+    public void EmbeddedPricing_KeepsClaudeSonnet5AtTheLaunchRate_AfterTheIncreaseWasCancelled()
+    {
+        var catalog = EmbeddedCatalog();
+        var expected = new ModelPricing(2m, 0.2m, 2.5m, 4m, 10m);
+
+        Assert.Equal(expected, catalog.Resolve("claude-sonnet-5", Utc(2026, 8, 31)));
+        Assert.Equal(expected, catalog.Resolve("claude-sonnet-5", Utc(2026, 9, 1)));
     }
+
+    [Theory]
+    [InlineData("claude-opus-5-6", 4, 0.2, 5, 8, 20)]
+    [InlineData("claude-sonnet-5-6", 2, 0.1, 2.5, 4, 10)]
+    [InlineData("claude-fable-5-2", 8, 0.2, 10, 16, 40)]
+    [InlineData("claude-mythos-5-2", 8, 0.2, 10, 16, 40)]
+    [InlineData("claude-fable-5-1", 10, 0.25, 12.5, 20, 50)]
+    [InlineData("claude-mythos-5-1", 10, 0.25, 12.5, 20, 50)]
+    [InlineData("gpt-6.3-astra", 8, 0.4, 0, 0, 40)]
+    [InlineData("gpt-6.2-astra", 8, 0.4, 0, 0, 40)]
+    [InlineData("gpt-6.2-sol", 2, 0.1, 0, 0, 10)]
+    [InlineData("gpt-6.1-sol", 2, 0.1, 0, 0, 10)]
+    [InlineData("gpt-6.1-terra", 1, 0.05, 0, 0, 5)]
+    [InlineData("gemini-4-carbon", 4, 0.2, 0, 0, 20)]
+    [InlineData("gemini-4-argon", 4, 0.2, 0, 0, 20)]
+    [InlineData("gemini-4-neon", 3, 0.15, 0, 0, 15)]
+    [InlineData("gemini-4-hydrogen", 1.5, 0.075, 0, 0, 7.5)]
+    [InlineData("gemini-helium", 1.5, 0.075, 0, 0, 7.5)]
+    public void EmbeddedPricing_PricesDecember2026Models(
+        string model, decimal input, decimal cached, decimal write5m, decimal write1h, decimal output)
+        => Assert.Equal(
+            new ModelPricing(input, cached, write5m, write1h, output),
+            EmbeddedCatalog().Resolve(model));
+
+    [Theory]
+    [InlineData("gemini-4-carbon")]
+    [InlineData("gemini-4-argon")]
+    public void EmbeddedPricing_AppliesTheGemini4IntroductoryRateThroughNovember(string model)
+    {
+        var catalog = EmbeddedCatalog();
+
+        Assert.Equal(new ModelPricing(2m, 0.1m, 0m, 0m, 10m), catalog.Resolve(model, Utc(2026, 11, 30)));
+        Assert.Equal(new ModelPricing(4m, 0.2m, 0m, 0m, 20m), catalog.Resolve(model, Utc(2026, 12, 1)));
+    }
+
+    [Theory]
+    [InlineData("Gemini Carbon (High)", "gemini-4-carbon")]
+    [InlineData("Gemini Neon (XHigh)", "gemini-4-neon")]
+    [InlineData("Gemini Hydrogen (Medium)", "gemini-4-hydrogen")]
+    [InlineData("Gemini 4 Hydrogen (XHigh)", "gemini-4-hydrogen")]
+    [InlineData("Gemini Helium (Low)", "gemini-helium")]
+    public void EmbeddedPricing_PricesAgyDisplayNamesLikeTheirApiModel(string displayName, string apiModel)
+    {
+        var catalog = EmbeddedCatalog();
+        var model = AgyTranscriptReader.NormalizeModel(displayName)!;
+
+        foreach (var timestamp in new[] { Utc(2026, 11, 30), Utc(2026, 12, 1) })
+        {
+            Assert.NotNull(catalog.Resolve(model, timestamp));
+            Assert.Equal(catalog.Resolve(apiModel, timestamp), catalog.Resolve(model, timestamp));
+        }
+    }
+
+    [Theory]
+    // 60k + 30k + 6k + 4k = exactly 100k: base rates.
+    [InlineData(60_000, 30_000, 6_000, 4_000, 0.01285)]
+    // One more cached token crosses the threshold and reprices every bucket.
+    [InlineData(60_000, 30_001, 6_000, 4_000, 0.06425005)]
+    // A request that is almost entirely cache reads still counts as a long prompt.
+    [InlineData(0, 200_000, 0, 0, 0.035)]
+    public void EmbeddedPricing_AppliesHaiku55LongPromptRatesAbove100kInputTokens(
+        long input, long cached, long write5m, long write1h, decimal expected)
+        => Assert.Equal(expected, EmbeddedCatalog().TryGetCost(new TokenUsageEntry(
+            1, Utc(2026, 12, 23), UsageService.Claude, "claude-haiku-5-5",
+            input, cached, write5m, write1h, 10_000)));
+
+    [Theory]
+    [InlineData("""{"input":1,"cachedInput":1,"cacheWrite5m":1,"cacheWrite1h":1,"output":1}""")]
+    [InlineData("""{"abovePromptTokens":0,"input":1,"cachedInput":1,"cacheWrite5m":1,"cacheWrite1h":1,"output":1}""")]
+    [InlineData("""{"abovePromptTokens":1000,"input":1,"cachedInput":1,"cacheWrite5m":1,"cacheWrite1h":1}""")]
+    [InlineData("""{"abovePromptTokens":1000,"input":-1,"cachedInput":1,"cacheWrite5m":1,"cacheWrite1h":1,"output":1}""")]
+    [InlineData("null")]
+    [InlineData("5")]
+    public void ParseDocument_RejectsInvalidLongPromptRates(string longPrompt)
+        => Assert.Null(ModelPricingCatalog.ParseDocument(
+            """{"models":{"m":{"input":1,"cachedInput":1,"cacheWrite5m":1,"cacheWrite1h":1,"output":1,"longPrompt":"""
+            + longPrompt + "}}}"));
 
     [Fact]
     public void MergeOverride_ReplacesAndAddsModels()

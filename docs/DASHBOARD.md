@@ -40,7 +40,7 @@ Vendor semantics differ and are normalized during parsing:
 - OpenAI: `input_tokens` includes `cached_input_tokens` (billed as `(input - cached) + cached x cached rate`) and `output_tokens` already includes reasoning tokens.
 - Antigravity: `input_tokens` excludes `cache_read_tokens` (cache reads are usually larger than the uncached input), so both map directly to the input and cached-input buckets. No cache writes are recorded.
 
-The built-in price table is an embedded resource (`Resources/model-pricing.json`) with an "as of" date shown in the dashboard. Some values, notably for the newest models, are sourced from third-party price trackers rather than official price pages and may lag price changes. Rates can be a single timeless object or an effective-dated schedule. `claude-sonnet-5` therefore uses its introductory $2/$10 rate through 2026-08-31 and automatically uses the standard $3/$15 rate from 2026-09-01 UTC without repricing older usage. Models without a table entry are excluded from cost totals and listed in a notice. Adding a price later automatically reprices retained detailed and archived events.
+The built-in price table is an embedded resource (`Resources/model-pricing.json`) with an "as of" date shown in the dashboard. Some values, notably for the newest models, are sourced from third-party price trackers rather than official price pages and may lag price changes. Rates can be a single timeless object or an effective-dated schedule. `gpt-5.6-sol`, for example, uses its promotional rate only for usage inside the promotion, without repricing other usage. A rate can also carry separate long-prompt prices, which are chosen per request. Models without a table entry are excluded from cost totals and listed in a notice. Adding a price later automatically reprices retained detailed and archived events.
 
 `claude-opus-5` uses Anthropic's published standard price of $5 input and $25 output per million tokens. Anthropic documents this as unchanged from Opus 4.8, so the table also uses the published Opus 4.8 prompt-cache rates: $6.25 for 5-minute writes, $10 for 1-hour writes, and $0.50 for cache hits. See [What's new in Claude Opus 5](https://platform.claude.com/docs/en/about-claude/models/whats-new-opus-5) and [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 
@@ -48,19 +48,36 @@ The built-in price table is an embedded resource (`Resources/model-pricing.json`
 
 `gpt-6-astra` and `gpt-6-sol` use OpenAI's Standard short-context API rates as of 2026-09-25. Astra is $10 input, $1 cached input, and $50 output per million tokens; Sol is $2 input, $0.20 cached input, and $10 output. Codex logs do not reveal whether a request entered the long-context tier, so the estimator applies the short-context rate. See [OpenAI API pricing](https://developers.openai.com/api/docs/pricing), [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra), and [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol).
 
-The `gpt-5.6` family uses OpenAI's Standard short-context rates as of 2026-10-03: `gpt-5.6-sol` is $4 input, $0.40 cached input, and $20 output; `gpt-5.6-terra` is $2, $0.20, and $12; `gpt-5.6-luna` is $0.20, $0.02, and $1.20. Earlier table values were higher, and the date OpenAI changed them is not recorded, so retained usage is repriced at the current rates.
+`gpt-6.3-astra` and `gpt-6.2-astra` ($8 input, $0.40 cached input, $40 output), `gpt-6.2-sol` and `gpt-6.1-sol` ($2, $0.10, $10), and `gpt-6.1-terra` ($1, $0.05, $5) use OpenAI's Standard short-context rates as of 2026-12-23.
+
+`gpt-5.6-sol` is $5 input, $0.50 cached input, and $30 output, except during the promotion from 2026-08-21 through 2026-11-30, when it was $4, $0.40, and $20. OpenAI's changelog confirms the start and its pricing page shows the restored rate; the last day comes from secondary reports, which differ by a day. `gpt-5.6-terra` is $2, $0.20, and $12 and `gpt-5.6-luna` is $0.20, $0.02, and $1.20; both were higher before 2026-07-30, and that earlier usage is priced at the current rates.
 
 `gpt-6-luna` uses OpenAI's Standard short-context rates as of 2026-10-03: $0.10 input, $0.01 cached input, and $0.50 output per million tokens. See [OpenAI API pricing](https://developers.openai.com/api/docs/pricing).
 
-`claude-opus-5-5` ($4 input, $0.20 cache hits, $20 output) and `claude-sonnet-5-5` ($2, $0.20, $10) have their own entries; without them the prefix rule priced Opus 5.5 at the Opus 5 rate. Their cache-write rates use Anthropic's standard 1.25x (5-minute) and 2x (1-hour) input multipliers.
+The current Claude models use the rates on Anthropic's pricing page as of 2026-12-23, in USD per million tokens:
 
-Antigravity models use Google's paid-tier Gemini API rates for prompts up to 200k tokens, as of 2026-10-03: `gemini-3.1-pro` is $2 input, $0.20 cached input, and $12 output. `gemini-3.8-flash`, `gemini-3.7-flash`, and `gemini-3.6-flash` are $0.75, $0.075, and $3.75 through 2026-12-31 and $1.50, $0.15, and $7.50 from 2027-01-01. Claude models used through Antigravity use the Anthropic rates. `gpt-oss-120b` has no entry. Antigravity bills these through plan quotas, not per token, so the figures are API-price equivalents only. See [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
+| Models | Input | 5m write | 1h write | Cache hit | Output |
+| --- | --- | --- | --- | --- | --- |
+| `claude-fable-5-2`, `claude-mythos-5-2` | 8 | 10 | 16 | 0.20 | 40 |
+| `claude-fable-5-1`, `claude-mythos-5-1` | 10 | 12.50 | 20 | 0.25 | 50 |
+| `claude-opus-5-6`, `claude-opus-5-5` | 4 | 5 | 8 | 0.20 | 20 |
+| `claude-sonnet-5-6`, `claude-sonnet-5-5` | 2 | 2.50 | 4 | 0.10 | 10 |
+| `claude-sonnet-5` | 2 | 2.50 | 4 | 0.20 | 10 |
+| `claude-haiku-5-5`, prompt up to 100,000 tokens | 0.10 | 0.125 | 0.20 | 0.01 | 0.50 |
+| `claude-haiku-5-5`, prompt over 100,000 tokens | 0.50 | 0.625 | 1 | 0.05 | 2.50 |
 
-Known estimation gaps (both cause **under**-estimation and cannot be derived from the logs):
+Each release needs its own entry: without one, the prefix rule prices, for example, Opus 5.6 at the Opus 5 rate. Anthropic cancelled the Sonnet 5 increase to $3/$15 that had been announced for 2026-09-01, so its $2/$10 launch rate applies to all usage. For Haiku 5.5, prompt length counts uncached input, cache reads, and cache writes, and the higher prices apply to every token of that request, including output.
 
-- OpenAI bills prompt-cache **writes** separately (1.25x input), but Codex rollouts do not record cache-write token counts.
+Gemini 4 models use Google's paid-tier Standard rates as of 2026-12-23: `gemini-4-carbon` and `gemini-4-argon` are $4 input, $0.20 cached input, and $20 output, after an introductory $2, $0.10, and $10 through 2026-11-30 (the introductory cached rate assumes the same 95% discount); `gemini-4-neon` is $3, $0.15, and $15; `gemini-4-hydrogen` and `gemini-helium` are $1.50, $0.075, and $7.50. Recent agy releases show these models without the "4" ("Gemini Neon"), so the table also has `gemini-carbon`, `gemini-neon`, and `gemini-hydrogen`. The two spellings appear as separate rows in the model breakdown. The agy "Orchestrator" choices have no published per-token price and stay unpriced.
+
+Older Antigravity models use Google's paid-tier Gemini API rates for prompts up to 200k tokens, as of 2026-10-03: `gemini-3.1-pro` is $2 input, $0.20 cached input, and $12 output. `gemini-3.8-flash`, `gemini-3.7-flash`, and `gemini-3.6-flash` are $0.75, $0.075, and $3.75 through 2026-12-31 and $1.50, $0.15, and $7.50 from 2027-01-01. Claude models used through Antigravity use the Anthropic rates. `gpt-oss-120b` has no entry. Antigravity bills these through plan quotas, not per token, so the figures are API-price equivalents only. See [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+Known estimation gaps (these cause **under**-estimation):
+
+- OpenAI bills prompt-cache **writes** separately (1.25x input), but the estimator does not read cache writes. Recent Codex rollouts have a `cache_write_input_tokens` field, which was 0 in every log checked on 2026-12-23.
 - OpenAI long-context tiers (higher rates above the model's short-context threshold) are not applied because the logs do not mark which requests crossed the threshold.
-- Anthropic records are unaffected: cache writes are logged explicitly, and the supported models price the 1M-token context window at standard rates.
+- Google bills cache writes on Gemini 4 models at 1.25x input from 2027-01-12, but Antigravity transcripts do not record cache-write token counts.
+- Anthropic records are unaffected: cache writes are logged explicitly, and long prompts cost more only on Haiku 5.5, whose higher prices are applied per request.
 
 ### Overriding prices
 
@@ -72,14 +89,16 @@ The dashboard's displayed price-table date is the later of the built-in and over
 
 ```json
 {
-    "asOf": "2026-08-01",
+    "asOf": "2027-01-01",
     "models": {
-        "claude-sonnet-5": [
+        "example-model": [
             { "effectiveFrom": "0001-01-01", "input": 2, "cachedInput": 0.2, "cacheWrite5m": 2.5, "cacheWrite1h": 4, "output": 10 },
-            { "effectiveFrom": "2026-09-01", "input": 3, "cachedInput": 0.3, "cacheWrite5m": 3.75, "cacheWrite1h": 6, "output": 15 }
+            { "effectiveFrom": "2027-01-01", "input": 3, "cachedInput": 0.3, "cacheWrite5m": 3.75, "cacheWrite1h": 6, "output": 15 }
         ]
     }
 }
 ```
+
+A rate object may include an optional `longPrompt` object with `abovePromptTokens` (a positive integer) and all five rates. It replaces the base rates for a request whose input, cache reads, and cache writes add up to more than that number. An invalid `longPrompt` invalidates the override.
 
 Schedule entries may be in any order, but duplicate effective dates invalidate the override. Model names match exactly first, then by the longest table key that is a prefix of the model name at a `-` boundary (`gpt-5` matches `gpt-5-codex` but never `gpt-5.5`).

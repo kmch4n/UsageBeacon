@@ -1,6 +1,14 @@
 # Current Repository Status
 
-Last verified: 2026-10-27
+Last verified: 2026-12-23
+
+## December 2026 model prices (2026-12-23, unreleased)
+
+- Added the models listed in `docs/CHANGELOG.md` under Unreleased and corrected Sonnet 5, Sonnet 5.5 cache hits, and `gpt-5.6-sol`. Rates were read from the official Anthropic, OpenAI, and Google pricing pages and changelogs on 2026-12-23. Two values are not from a primary source: the last day of the `gpt-5.6-sol` promotion (secondary reports say 2026-11-30, one says pricing returned that day) and the introductory Carbon/Argon cached rate ($0.10).
+- agy 1.5.14's `/usage` report was checked live: Carbon, Neon, Helium, and Hydrogen share the existing "Gemini Models" group and there is no Argon group, so `AgyUsageProvider` needed no change. The Argon code stays for older agy releases.
+- Not checked: whether Claude's usage endpoint now returns per-model weekly windows other than `seven_day_sonnet`.
+- Local evidence for the long-prompt rule: 56 of 440 Haiku 5.5 log records exceeded 100,000 prompt tokens, while none of 3,333 Codex events exceeded 272,000.
+- Validation: Debug and Release built with `-warnaserror` (0 warnings) and passed 394 tests each. `publish/latest` was not rebuilt, so the running build still has the 2026-10-03 prices.
 
 ## Release v1.6.2 (2026-10-27)
 
@@ -315,7 +323,7 @@ Manual verification remains pending for: dashboard visuals in both themes and la
 
 A three-agent verification pass on 2026-07-20 confirmed measurement accuracy empirically: Codex reader sums matched the final cumulative `total_token_usage` of three large real rollout files exactly; Claude 30-day per-model costs matched ccusage to the cent for opus/haiku models (Codex-side deltas vs ccusage stem from ccusage excluding reasoning tokens from output — our counts match the session files and OpenAI billing semantics); cold scan of the ~1 GB corpus took ~3.1 s. Fixes applied from the review: per-file error isolation in the scan, atomic cache save, case-insensitive cache reload, `gpt-5.1-codex-mini` and `gpt-5.4` price entries, and `claude-sonnet-5` at the official introductory price.
 
-The `claude-sonnet-5` price change is now scheduled in `UsageBeacon/Resources/model-pricing.json`: usage through 2026-08-31 keeps the introductory $2/$10 rate (cache 2.50/4/0.20), and usage from 2026-09-01 UTC uses the standard $3/$15 rate (cache 3.75/6/0.30).
+Superseded 2026-12-23: a scheduled `claude-sonnet-5` increase to $3/$15 from 2026-09-01 was added here, but Anthropic cancelled that increase. The table now has a single $2/$10 rate.
 
 Claude Opus 5 pricing support was added on 2026-07-29:
 

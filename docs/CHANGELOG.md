@@ -4,6 +4,15 @@ All notable user-visible changes to UsageBeacon will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Dashboard prices for Claude Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable and Mythos 5.1/5.2, GPT-6.1 Sol/Terra, GPT-6.2 Sol/Astra, GPT-6.3 Astra, and Gemini 4 Carbon, Argon, Neon, Hydrogen, and Helium. Haiku 5.5 requests with prompts over 100,000 tokens use its higher long-prompt prices.
+- Price override files can define long-prompt prices with an optional `longPrompt` object.
+
+### Fixed
+
+- Corrected dashboard prices, which also changes estimates for past usage: Claude Sonnet 5 stays at $2/$10 because the September 2026 increase was cancelled, Claude Sonnet 5.5 cache hits cost $0.10, and GPT-5.6 Sol costs $5/$30 outside its promotion from August 21 to November 30, 2026.
+
 ## 1.6.2 - 2026-10-27
 
 ### Fixed
