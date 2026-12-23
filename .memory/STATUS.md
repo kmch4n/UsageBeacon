@@ -8,7 +8,7 @@ Last verified: 2026-12-23
 - agy 1.5.14's `/usage` report was checked live: Carbon, Neon, Helium, and Hydrogen share the existing "Gemini Models" group and there is no Argon group, so `AgyUsageProvider` needed no change. The Argon code stays for older agy releases.
 - Not checked: whether Claude's usage endpoint now returns per-model weekly windows other than `seven_day_sonnet`.
 - Local evidence for the long-prompt rule: 56 of 440 Haiku 5.5 log records exceeded 100,000 prompt tokens, while none of 3,333 Codex events exceeded 272,000.
-- Validation: Debug and Release built with `-warnaserror` (0 warnings) and passed 394 tests each. `publish/latest` was not rebuilt, so the running build still has the 2026-10-03 prices.
+- Validation: Debug and Release built with `-warnaserror` (0 warnings) and passed 394 tests each. `publish/latest` was rebuilt from `aebfbd0` (still version 1.6.2, not a release) with a regenerated checksum file and restarted; the widget and popup appeared and Codex usage refreshed. The dashboard window was not checked visually.
 
 ## Release v1.6.2 (2026-10-27)
 
